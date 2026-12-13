@@ -4,10 +4,10 @@ subtitle: "Results note: boundary, hydrology, fire and regeneration"
 author: "Isaac Nduta Mureithi"
 date: "`r format(Sys.Date(), '%d %B %Y')`"
 output:
-  html_document:
+  word_document:
     toc: true
     toc_depth: 2
-  word_document:
+  html_document:
     toc: true
     toc_depth: 2
 ---
