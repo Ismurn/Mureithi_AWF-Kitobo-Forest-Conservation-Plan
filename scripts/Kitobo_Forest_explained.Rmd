@@ -1,0 +1,642 @@
+---
+title: "Kitobo Forest, explained"
+subtitle: "Where it is, what each script does, and what every map means"
+author: "Isaac Nduta Mureithi"
+date: "`r format(Sys.Date(), '%d %B %Y')`"
+output:
+  html_document:
+    toc: true
+    toc_depth: 3
+    toc_float:
+      collapsed: false
+---
+
+```{css, echo=FALSE}
+details { margin: 0.2em 0 1.4em 0; }
+summary { cursor: pointer; color: #1f6f4a; font-size: 0.92em; }
+img { margin-top: 0.4em; }
+```
+
+```{r root, include=FALSE}
+# This notebook lives in scripts/; everything else is resolved from the repository root.
+knitr::opts_knit$set(root.dir = here::here())
+```
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = FALSE, message = FALSE, warning = FALSE, out.width = "100%")
+options(knitr.kable.NA = "n/a")
+source(here::here("scripts", "00_setup.R"))   # packages, CRS, paths and params, exactly as in the pipeline
+
+# RStudio runs every chunk in this file's folder (scripts/), so make the paths from 00_setup.R absolute.
+abs_path <- function(p) if (grepl("^([A-Za-z]:|/|~)", p)) p else here::here(p)
+for (v in c("path_pts", "path_kml_ref", "dir_proc", "dir_gee", "dir_shp", "dir_fig", "dir_ras", "dir_tab", "dir_wbt"))
+  assign(v, abs_path(get(v)))
+
+need <- function(f, script = NULL) {
+  if (!file.exists(f))
+    stop("Missing ", f, if (!is.null(script)) paste0(". Run scripts/", script, " first (see README)"), ".", call. = FALSE)
+  f
+}
+fmt <- function(x, d = 1) formatC(x, format = "f", digits = d, big.mark = ",")
+
+# A figure the scripts saved in outputs/figures, or a visible note saying which script makes it.
+show_fig <- function(name, script) {
+  f <- file.path(dir_fig, name)
+  if (file.exists(f)) knitr::include_graphics(normalizePath(f), rel_path = FALSE)
+  else knitr::asis_output(paste0("*Figure ", name, " not found: run scripts/", script, ".*"))
+}
+
+# The code of a script, or of one numbered section of it, folded away. It is read from the file itself,
+# so what you see here is always the code that is in the repository. Use in a chunk with results='asis'.
+show_code <- function(file, id = NULL) {
+  x  <- readLines(here::here("scripts", file), warn = FALSE, encoding = "UTF-8")
+  js <- grepl("\\.js$", file)
+  any_head <- if (js) "^//\\s*-{3,}\\s*[0-9]+\\." else "^#\\s*(-+\\s*)?([0-9]+[a-z]\\.|PART [A-C]\\b)"
+  from <- 1; to <- length(x); what <- "the whole script"
+  if (!is.null(id)) {
+    this_head <- if (js) paste0("^//\\s*-{3,}\\s*", id, "\\.") else
+      if (startsWith(id, "PART")) paste0("^#\\s*", id, "\\b") else paste0("^#\\s*(-+\\s*)?", id, "\\.")
+    from <- grep(this_head, x)[1]
+    if (is.na(from)) {
+      cat("\n*(Section ", id, " was not found in scripts/", file, "; was its heading renamed?)*\n\n", sep = "")
+      return(invisible())
+    }
+    later <- grep(any_head, x)
+    later <- later[later > from]
+    to    <- if (length(later)) later[1] - 1 else length(x)
+    what  <- paste0(if (startsWith(id, "PART")) "" else "section ", id)
+  }
+  while (to > from && !nzchar(trimws(x[to]))) to <- to - 1
+  cat("\n<details><summary>Show the code: <code>scripts/", file, "</code>, ", what, "</summary>\n\n",
+      "```", if (js) "javascript" else "r", "\n", paste(x[from:to], collapse = "\n"), "\n```\n\n</details>\n\n", sep = "")
+}
+```
+
+```{r numbers}
+# ---- Where ------------------------------------------------------------------
+loc <- read_csv(need(file.path(dir_tab, "04_location_facts.csv"), "04_location_map.R"), show_col_types = FALSE)
+
+# ---- Boundary ---------------------------------------------------------------
+forest      <- st_read(need(file.path(dir_proc, "kitobo_forest.gpkg"), "01_boundary.R"), quiet = TRUE)
+forest_ha   <- area_ha(forest)
+pts_all     <- read_csv(need(path_pts), show_col_types = FALSE)
+n_rows      <- nrow(pts_all)
+n_unique    <- nrow(distinct(pts_all, X, Y))
+hull_tab    <- read_csv(need(file.path(dir_tab, "01_hull_ratio_sensitivity.csv"), "01_boundary.R"), show_col_types = FALSE)
+this_hull   <- hull_tab[abs(hull_tab$hull_ratio - params$hull_ratio) < 1e-9, ]
+has_outline <- nrow(this_hull) == 1 && !is.na(this_hull$iou_vs_outline)
+outline_ha  <- if (has_outline) this_hull$hull_ha - this_hull$hull_beyond_outline_ha + this_hull$outline_missed_ha else NA
+covered_pct <- if (has_outline) 100 * (1 - this_hull$outline_missed_ha / outline_ha) else NA
+crs_file    <- file.path(dir_tab, "01_crs_check.csv")
+crs_tab     <- if (file.exists(crs_file)) read_csv(crs_file, show_col_types = FALSE)
+m_right     <- if (!is.null(crs_tab)) crs_tab$median_m[crs_tab$points_read_as == crs_pts] else NA
+m_wrong     <- if (!is.null(crs_tab)) crs_tab$median_m[crs_tab$points_read_as == "EPSG:32737"] else NA
+ctx_file    <- file.path(dir_tab, "01_landscape_context.csv")
+ctx_tab     <- if (file.exists(ctx_file)) read_csv(ctx_file, show_col_types = FALSE)
+pa_near     <- if (!is.null(ctx_tab)) ctx_tab[ctx_tab$layer == "Protected areas", ]
+
+# ---- Water ------------------------------------------------------------------
+dem       <- rast(need(file.path(dir_wbt, "dem.tif"), "02_dem_hydrology.R"))
+streams   <- st_read(need(file.path(dir_shp, "Kitobo_Streams.shp"), "02_dem_hydrology.R"), quiet = TRUE)
+heads     <- st_read(need(file.path(dir_shp, "Kitobo_ChannelHeads.shp"), "02_dem_hydrology.R"), quiet = TRUE)
+twi       <- rast(need(file.path(dir_ras, "kitobo_twi.tif"), "02_dem_hydrology.R"))
+dem_km2   <- as.numeric(global(!is.na(dem), "sum")) * prod(res(dem)) / 1e6
+stream_km <- sum(as.numeric(st_length(streams))) / 1000
+stream_in_m <- sum(as.numeric(st_length(suppressWarnings(st_intersection(streams, forest)))))
+heads_in  <- sum(lengths(st_intersects(heads, forest)) > 0)
+twi_all    <- as.vector(values(twi, na.rm = TRUE))
+twi_cells  <- exact_extract(twi, forest, progress = FALSE)[[1]]
+twi_forest <- weighted.mean(twi_cells$value, twi_cells$coverage_fraction, na.rm = TRUE)
+twi_wet    <- 100 * weighted.mean(twi_cells$value > quantile(twi_all, 0.9), twi_cells$coverage_fraction, na.rm = TRUE)
+elev_forest <- as.numeric(exact_extract(dem, forest, "mean", progress = FALSE))
+elev_range  <- as.numeric(global(dem, "range", na.rm = TRUE))
+# Regional slope: a flat surface fitted to the heights, leaving out the highest tenth (the hills).
+smp  <- spatSample(dem, 20000, method = "regular", na.rm = TRUE, xy = TRUE)
+names(smp)[3] <- "z"
+tilt <- coef(lm(z ~ x + y, data = smp[smp$z < quantile(smp$z, 0.9), ]))
+fall_per_km <- 1000 * sqrt(sum(tilt[2:3]^2))
+downhill    <- c("north", "north-east", "east", "south-east", "south", "south-west", "west", "north-west")[
+  round(((atan2(-tilt[[2]], -tilt[[3]]) * 180 / pi) %% 360) / 45) %% 8 + 1]
+
+# ---- Fire and regeneration (filled in once the Earth Engine exports are in) ------------------
+firms_file <- file.path(dir_proc, "kitobo_firms.gpkg")
+burn_file  <- file.path(dir_tab, "burn_fraction_by_class.csv")
+bnd_file   <- file.path(dir_tab, "burn_by_boundary.csv")
+summ_file  <- file.path(dir_tab, "nbr_recovery_summary.csv")
+trend_file <- file.path(dir_tab, "nbr_recovery_trend.csv")
+dnbr_file  <- file.path(dir_gee, "Kitobo_dNBR.tif")
+has_burn   <- file.exists(burn_file)
+has_bnd    <- file.exists(bnd_file)
+has_rec    <- file.exists(summ_file) && file.exists(trend_file)
+if (has_burn) {
+  frac       <- as.numeric(read_csv(burn_file, show_col_types = FALSE)[1, paste0("frac_", 0:4)])
+  burned_pct <- 100 * sum(frac[-1])
+  burned_ha  <- sum(frac[-1]) * forest_ha
+  lowmod_pct <- 100 * sum(frac[2:3]) / sum(frac[-1])
+}
+bnd_tab <- if (has_bnd) read_csv(bnd_file, show_col_types = FALSE)
+has_dnbr <- file.exists(dnbr_file)
+if (has_dnbr) {
+  dn      <- rast(dnbr_file)
+  in_f    <- !is.na(values(rasterize(vect(st_transform(forest, crs(dn))), dn, field = 1, background = NA))[, 1])
+  dn_val  <- values(dn)[, 1]
+  dn_unburned <- median(dn_val[in_f & dn_val <= 100], na.rm = TRUE)
+  dn_outside  <- median(dn_val[!in_f], na.rm = TRUE)
+}
+if (has_rec) {
+  rec_sum <- read_csv(summ_file, show_col_types = FALSE)
+  trends  <- read_csv(trend_file, show_col_types = FALSE)
+  ts_gap  <- trends[grepl("^Gap", trends$measure), ]
+  has_rec <- nrow(ts_gap) == 1
+}
+recovered <- has_rec && !is.na(rec_sum$recovered_month)
+```
+
+This page explains the Kitobo Forest analysis in plain language: where the forest is, what each script does, and what
+every map and chart means. It is written for readers who do not know the forest or do not write code. The code is
+tucked away: click **Show the code** under a step to read it. Technical terms are explained in the
+[glossary](#glossary) at the end.
+
+```{=html}
+<p><button type="button" class="btn btn-default btn-sm"
+  onclick="var d = document.querySelectorAll('details'), open = ![...d].some(e => e.open); d.forEach(e => e.open = open);">
+  Show / hide all code</button></p>
+```
+
+# The short answer {-}
+
+- Kitobo is a small forest near Taveta town in **`r loc$county` County**, south-eastern Kenya, about `r fmt(loc$km_to_tanzania, 0)` km
+  from the Tanzanian border. It is a groundwater forest: it depends on water that comes up from below.
+- The boundary used for this analysis covers **`r fmt(forest_ha, 0)` hectares**.
+- `r if (has_burn) paste0("A fire in **", format(params$fire_date, "%B %Y"), "** burned about **", fmt(burned_pct, 0), "%** of it (", fmt(burned_ha, 0), " ha), mostly at low to moderate-low severity.") else "The fire results are pending the satellite exports."`
+- `r if (recovered) paste0("By **", format(rec_sum$recovered_month, "%B %Y"), "** the satellite signal of the burned ground was back to that of the unburned forest. That is **not** the same as the forest having recovered.") else "The regrowth results are pending."`
+- Models of surface water find no stream starting inside the forest, and the shape of the ground does not make it an
+  especially wet spot. The maps here cannot see the underground water that feeds it.
+
+# 1. Where is Kitobo Forest?
+
+```{r fig-location, fig.cap = "Three views, zooming in: Kenya, Taita-Taveta County, and the forest."}
+show_fig("04_location_map.png", "04_location_map.R")
+```
+
+**What you are looking at**
+
+1. **Kenya and its 47 counties**, the main units of local government. Taita-Taveta County is shaded orange and the blue
+   diamond marks Kitobo.
+2. **Taita-Taveta County.** The green areas are protected: Tsavo West and Tsavo East National Parks and smaller
+   sanctuaries. The small box is the area shown in view 3.
+3. **The forest and its surroundings**: the forest itself (blue), Taveta town and the border with Tanzania.
+
+**What it tells us**
+
+- Kitobo is in the far south-west of the county, about **`r fmt(loc$km_to_taveta, 0)` km from Taveta town**,
+  `r fmt(loc$km_from_nairobi, 0)` km `r loc$dir_from_nairobi` of Nairobi and `r fmt(loc$km_from_mombasa, 0)` km
+  `r loc$dir_from_mombasa` of Mombasa.
+- `r if (!is.na(loc$protected_share_pct)) paste0("About ", fmt(loc$protected_share_pct, 0), "% of the county is protected, but Kitobo is **outside** those areas.") else "Kitobo is outside the protected areas."`
+  `r if (!is.null(pa_near) && nrow(pa_near) == 1) paste0("The nearest, ", pa_near$nearest, " National Park, is about ", fmt(pa_near$distance_km, 0), " km away.") else ""`
+- The forest measures about `r fmt(loc$forest_ew_km, 1)` km from east to west and `r fmt(loc$forest_ns_km, 1)` km from north
+  to south. That is about `r signif(loc$forest_share_pct, 1)`% of the county, too small to see on views 1 and 2, hence the
+  diamond.
+
+To zoom from the whole country down to the forest on satellite imagery, open `outputs/figures/04_location_map.html`
+in a web browser.
+
+**The code behind the map** (`04_location_map.R`). Sections 4a and 4b load the county boundaries and find which county
+holds the forest; 4c measures the distances; 4d adds the neighbouring countries and protected areas; 4e draws the three
+views; 4f makes the zoomable version.
+
+```{r code-04, results='asis'}
+for (s in c("4a", "4b", "4c", "4d", "4e", "4f")) show_code("04_location_map.R", s)
+```
+
+# 2. How the analysis fits together
+
+The work runs as a chain: each script saves its results, and the next one picks them up.
+
+| Order | Script | What goes in | What comes out |
+|---|---|---|---|
+| Shared | `00_setup.R` | Nothing: it holds the settings | Settings used by every script |
+| 1 | `01_boundary.R` | GPS points from the field, a Google Earth outline | The forest boundary |
+| 2 | `02_dem_hydrology.R` | Ground elevation (downloaded) | Terrain, modelled streams, wetness index |
+| 3 | `gee/` (Google Earth Engine) | Sentinel-2 satellite images | Burn severity and monthly vegetation grids |
+| 4 | `03_fire_regeneration.R` | Those grids and the boundary | Burned area and regrowth charts |
+| 5 | `04_location_map.R` | The boundary, county and park layers | The location map |
+| Report | `Mureithi_AWF-...-Plan.Rmd` | Everything above | A formal results note (Word or HTML) |
+
+# 3. The settings: `00_setup.R`
+
+Every script starts by running this file, so that all of them use the same packages, map projection, folders and
+settings.
+
+- **0a, packages**: loads the R add-ons for spatial data, maps and statistics, and the WhiteboxTools water-flow toolkit.
+- **0b, coordinate system**: the field points were recorded in an older Kenyan survey system (Arc 1960). All measuring
+  is done in WGS84 / UTM zone 37S, in metres.
+- **0c, outside data**: where the county, park and ranch layers sit on the computer. Change these on another computer.
+- **0d, folders**: where inputs are read from and results are written to.
+- **0e, settings**: the choices that change the results (table below).
+- **0f, secrets**: reads the NASA FIRMS key from a private file that is never shared.
+- **0g, helpers**: small tools for measuring areas and saving maps.
+
+```{r settings}
+knitr::kable(tibble(
+  Setting = c("boundary", "hull_ratio", "catchment_buffer", "dem_zoom", "stream_area_km2", "fire_date", "gee_pre", "gee_post"),
+  `Current value` = c(params$boundary, params$hull_ratio, paste(params$catchment_buffer / 1000, "km"), params$dem_zoom,
+                      paste(params$stream_area_km2, "km²"), format(params$fire_date, "%d %b %Y"),
+                      paste(format(as.Date(params$gee_pre), "%d %b %Y"), collapse = " to "),
+                      paste(format(as.Date(params$gee_post), "%d %b %Y"), collapse = " to ")),
+  `What it controls` = c("How the forest edge is drawn: \"hull\" (from the GPS points) or \"outline\" (Google Earth trace)",
+                         "How tightly the hull follows the points (0 = very tight, 1 = not at all)",
+                         "How far beyond the forest water flow is modelled",
+                         "How detailed the downloaded elevation tiles are",
+                         "How much land must drain into a spot before it counts as a stream",
+                         "When the fire happened (used to time the regrowth)",
+                         "Satellite images taken as \"before the fire\"",
+                         "Satellite images taken as \"after the fire\"")))
+```
+
+```{r code-00, results='asis'}
+show_code("00_setup.R")
+```
+
+# 4. Drawing the forest boundary: `01_boundary.R`
+
+Everything else is measured inside the forest edge, so it comes first. The starting point is `r n_rows` GPS points
+taken along the edge (`r n_unique` once repeats are removed).
+
+## 4.1 Reading the field points
+
+The script reads the points from a spreadsheet file and drops exact repeats.
+
+```{r code-1a, results='asis'}
+show_code("01_boundary.R", "1a")
+```
+
+## 4.2 Which coordinate system?
+
+A GPS coordinate only means something together with its **datum**, the reference frame it was measured in. Read in the
+wrong one, the whole forest moves. The script tries both candidates against an outline traced independently in Google
+Earth.
+
+```{r fig-crs, fig.cap = "The same GPS points read in two coordinate systems."}
+show_fig("01_boundary_crs_check.png", "01_boundary.R")
+```
+
+```{r text-crs, results='asis'}
+if (!is.null(crs_tab)) {
+  cat("**What you are looking at**: red dots are the points read as Arc 1960; grey crosses are the same points read",
+      "as WGS84; the gold line is the Google Earth outline; green is the boundary used.\n\n")
+  cat("**What it tells us**: the red dots sit on the gold line and the grey crosses are shifted about 300 m to the",
+      "north-north-west. Typically a point is", fmt(m_right, 0), "m from the line when read as Arc 1960, against",
+      fmt(m_wrong, 0), "m when read as WGS84. So the points are Arc 1960, and the script converts them to WGS84.",
+      "Without this step every later figure would be taken from the wrong piece of ground.\n")
+} else {
+  cat("**What you are looking at**: red dots are the points read as Arc 1960; grey crosses are the same points read",
+      "as WGS84. The two sit about 300 m apart. The Google Earth outline used to decide between them is not part of",
+      "this copy of the repository; `docs/methodology.md` records the comparison, which showed that the points are",
+      "Arc 1960.\n")
+}
+```
+```{r code-1b, results='asis'}
+show_code("01_boundary.R", "1b")
+show_code("01_boundary.R", "1c")
+```
+
+## 4.3 From points to a shape
+
+The points mark only the edge, and they are not in walking order. The script therefore stretches a **concave hull**
+around them: a rubber band that is allowed to bend inwards. The `hull_ratio` setting decides how tightly it bends.
+
+```{r fig-hulls, fig.cap = "Four tightness settings, compared with the Google Earth outline."}
+if (has_outline) show_fig("01_hull_vs_outline.png", "01_boundary.R")
+```
+
+```{r text-hulls, results='asis'}
+if (has_outline) {
+  cat("**What you are looking at**: the same points four times. Yellow is the area inside the Google Earth outline;",
+      "the green line is the hull at that setting. *IoU* measures the overlap between the two (1 would be identical).\n\n")
+  cat("**What it tells us**: at the setting used (", params$hull_ratio, ") the forest is **", fmt(forest_ha, 0),
+      " ha**, close to the 150 ha usually quoted for Kitobo. The price is that the tight band takes shortcuts across",
+      " the interior where points are sparse, so it covers only about ", fmt(covered_pct, 0), "% of the ",
+      fmt(outline_ha, 0), " ha inside the Google Earth outline. Looser settings match that outline better but give a",
+      " bigger forest. The project lead chose the tighter setting. Changing `boundary` to `\"outline\"` in the",
+      " settings would use the traced shape instead.\n", sep = "")
+} else {
+  cat("**What it tells us**: at the setting used (", params$hull_ratio, ") the forest is **", fmt(forest_ha, 0),
+      " ha**, close to the 150 ha usually quoted for Kitobo. The comparison with the Google Earth outline needs a",
+      " file that is not part of this copy of the repository; `docs/methodology.md` records it.\n", sep = "")
+}
+```
+```{r table-hulls}
+if (has_outline)
+  knitr::kable(transmute(hull_tab[hull_tab$hull_ratio %in% c(0.1, 0.3, 0.5, 1), ],
+                         `Setting (hull_ratio)` = hull_ratio, `Area (ha)` = round(hull_ha, 0),
+                         `Overlap with outline (IoU)` = round(iou_vs_outline, 2)))
+```
+
+```{r code-1d, results='asis'}
+show_code("01_boundary.R", "1d")
+```
+
+## 4.4 The boundary used
+
+```{r fig-boundary, fig.cap = "The boundary used for all the results."}
+show_fig("01_boundary_map.png", "01_boundary.R")
+```
+
+```{r text-boundary, results='asis'}
+cat("**What you are looking at**: the green shape is the forest as this analysis defines it and the red dots are",
+    "the GPS points.")
+if (has_outline) cat(" The gold line is the Google Earth outline; the white wedges inside it are the shortcuts",
+                     "described above.")
+cat("\n")
+```
+```{r code-1e, results='asis'}
+show_code("01_boundary.R", "1e")
+```
+
+**Check it by eye.** `outputs/figures/01_boundary_qc.html` puts the boundary on satellite imagery. Zoom in and see
+whether the green edge follows the trees. That is the one check a computer cannot do for you.
+
+```{r code-1f, results='asis'}
+show_code("01_boundary.R", "1f")
+```
+
+## 4.5 What surrounds the forest
+
+The script measures the distance to the nearest Tsavo ranch, settled area and protected area.
+
+```{r table-context}
+if (!is.null(ctx_tab))
+  knitr::kable(transmute(ctx_tab, Layer = layer, `Nearest feature (name as stored in the layer)` = nearest,
+                         `Distance from the forest (km)` = distance_km))
+```
+
+`r if (!is.null(ctx_tab)) "**What it tells us**: Kitobo is not inside any of the ranch or settlement areas mapped for Tsavo, so those layers only give a distance." else "*The ranch and park layers were not available on this computer, so this table is empty.*"`
+
+```{r code-1g, results='asis'}
+show_code("01_boundary.R", "1g")
+```
+
+## 4.6 Saving the boundary
+
+The boundary is saved as a shapefile (`outputs/shapefiles/Kitobo_Forest.shp`, which is uploaded to Google Earth Engine)
+and as a GeoPackage that the later scripts read.
+
+```{r code-1h, results='asis'}
+show_code("01_boundary.R", "1h")
+```
+
+# 5. Terrain and water: `02_dem_hydrology.R`
+
+Water runs downhill. Given the height of every patch of ground (a **digital elevation model**, or DEM), a computer can
+trace where rain would flow, where channels would begin and where water would linger. The script does this for the
+forest and `r params$catchment_buffer / 1000` km around it (`r fmt(dem_km2, 0)` km²), because water that reaches the forest
+starts outside it.
+
+## 5.1 Preparing the ground model
+
+- **2a** draws the `r params$catchment_buffer / 1000` km circle around the forest.
+- **2b** downloads elevation tiles. The heights run from `r fmt(elev_range[1], 0)` to `r fmt(elev_range[2], 0)` m; the real level
+  of detail is about 30 m.
+- **2c** derives slope, direction of slope and roughness, saved for later use.
+- **2d** removes small artificial hollows that would trap the modelled water.
+
+```{r code-2a, results='asis'}
+for (s in c("2a", "2b", "2c", "2d")) show_code("02_dem_hydrology.R", s)
+```
+
+## 5.2 Where water would flow
+
+- **2e** works out, for every cell, which neighbour water runs to and how much land drains through it.
+- **2f** calls a cell a stream once at least `r params$stream_area_km2` km² drains into it.
+- **2g** marks where each stream begins: the "river starting points" (channel heads).
+
+```{r code-2e, results='asis'}
+for (s in c("2e", "2f", "2g")) show_code("02_dem_hydrology.R", s)
+```
+
+```{r fig-hydrology, fig.cap = "Modelled streams and their starting points over the shape of the land."}
+show_fig("02_hydrology.png", "02_dem_hydrology.R")
+```
+
+**What you are looking at**: the shading shows hills and dips; colour shows height (green low, pale high); blue lines are
+modelled streams; red dots are where each starts; the dark green outline is the forest. The numbers on the edges are
+metres (map coordinates).
+
+**How to read it**: the land falls gently towards the `r downhill`, about `r fmt(fall_per_km, 0)` m for every kilometre,
+so flow is generally from the top of the map to the bottom. The pale ridges at the top and top right are hills.
+
+**What it tells us**
+
+- The forest sits low on an almost flat plain (about `r fmt(elev_forest, 0)` m).
+- Flow paths come down from the north and pass along the western and eastern sides of the forest.
+- **`r if (heads_in == 0) "No modelled stream starts" else if (heads_in == 1) "One modelled stream starts" else paste(heads_in, "modelled streams start")` inside the forest**, and only about `r fmt(stream_in_m, 0)` m of
+  modelled channel crosses it.
+- In all there are `r nrow(streams)` stream segments, `r fmt(stream_km, 0)` km long, with `r nrow(heads)` starting points.
+
+**What it does not show**: these are paths rainwater would take over the surface. They are not necessarily rivers you
+would see, and they are **not the springs**. How many appear depends on the `stream_area_km2` setting: the first trial,
+with a much smaller value, produced hundreds of tiny channels that were mostly noise in the elevation data.
+
+## 5.3 Where water would linger
+
+- **2h** calculates the **topographic wetness index (TWI)**: high where much land drains into a flat spot.
+- **2i** makes the zoomable map, `outputs/figures/02_hydrology.html`.
+- **2j** draws the still maps, and **2k** prints a summary used to tune the stream setting.
+
+```{r code-2h, results='asis'}
+for (s in c("2h", "2i", "2j", "2k")) show_code("02_dem_hydrology.R", s)
+```
+
+```{r fig-twi-catchment, fig.cap = "Wetness index for the whole area modelled."}
+show_fig("02_twi_catchment.png", "02_dem_hydrology.R")
+```
+
+```{r fig-twi-forest, fig.cap = "Wetness index close to the forest."}
+show_fig("02_twi_forest.png", "02_dem_hydrology.R")
+```
+
+**What you are looking at**: each small square is coloured by its wetness index. Dark purple is ground that sheds water;
+yellow is ground where water would collect. White lines are the modelled streams and the red outline is the forest.
+
+**What it tells us**: most of the yellow lies along the channels and on the plain to the south. Inside the forest the
+average index is `r fmt(twi_forest, 1)`, about the same as the typical value around it (`r fmt(median(twi_all), 1)`), and only
+`r fmt(twi_wet, 0)`% of the forest falls in the wettest tenth of the area (an average patch would have 10%).
+
+**So** the shape of the land alone would not single out this spot for a forest. That fits with a forest fed from
+below: the project's notes describe its water as coming from the volcanic aquifer of Mount Kilimanjaro and emerging as
+springs. Looking after that water needs field knowledge of the springs, which these maps do not contain.
+
+# 6. Reading the fire from space: Google Earth Engine
+
+**Google Earth Engine** is an online service that processes satellite archives. The script below was run there on
+23 October 2026, and its three output files were downloaded into `data/raw/gee/`.
+
+It uses **Sentinel-2**, European satellites that pass every few days and see both visible and infrared light. Healthy,
+moist leaves reflect much near-infrared light and little shortwave infrared; burned ground does the opposite. That gives
+the **Normalised Burn Ratio (NBR)**: high means green and moist, low means burned or bare. Subtracting the value after
+the fire from the value before gives **dNBR**, the change, multiplied here by 1,000 and sorted into classes:
+
+| Class | dNBR (change × 1,000) |
+|---|---|
+| Unburned | 100 or less |
+| Low severity | 100 to 270 |
+| Moderate-low | 270 to 440 |
+| Moderate-high | 440 to 660 |
+| High | more than 660 |
+
+The script's parts: **0** takes the forest plus 2 km around it; **1** sets the dates before and after the fire; **2** removes
+clouds and shadows; **3** calculates dNBR and the classes; **4** builds one typical image for each month from
+October 2025 to October 2026; **5** shows maps and a chart on screen; **6** exports the three files.
+
+```{r code-gee, results='asis'}
+for (s in 0:6) show_code("gee/kitobo_gee_combined_as_run_2026-10-23.js", as.character(s))
+```
+
+The two other scripts in `scripts/gee/` (`01_kitobo_dNBR.js` and `02_kitobo_regeneration.js`) are the separate versions of
+the same two jobs.
+
+# 7. Fire and regrowth: `03_fire_regeneration.R`
+
+## 7.1 Part A: when did it burn?
+
+**NASA FIRMS** lists heat spots detected by satellite. Part A would look up the exact days. It needs a free personal key
+and was not used here, so the date, `r format(params$fire_date, "mid-%B %Y")`, is as given and has not been checked
+against satellite detections.
+
+```{r table-firms}
+if (file.exists(firms_file)) {
+  fires <- st_read(firms_file, quiet = TRUE)
+  near  <- fires[as.numeric(st_distance(fires, st_union(forest))) <= 1000, ]
+  if (nrow(near))
+    knitr::kable(count(st_drop_geometry(near), acq_date, name = "detections"),
+                 caption = "Satellite heat detections within 1 km of the forest.")
+}
+```
+
+```{r code-03a, results='asis'}
+show_code("03_fire_regeneration.R", "PART A")
+```
+
+## 7.2 Part B: where did it burn, and how badly?
+
+```{r fig-burn, fig.cap = "Burn severity around the forest."}
+if (has_burn) show_fig("03_burn_severity.png", "03_fire_regeneration.R")
+```
+
+```{r text-burn, results='asis'}
+if (has_burn) {
+  cat("**What you are looking at**: each small square is 10 m by 10 m. Grey means no sign of burning; yellow through",
+      "red means increasingly severe. The solid line is the boundary used")
+  if (has_outline) cat(" and the dashed line the Google Earth outline")
+  cat(".\n")
+} else {
+  cat("*The fire map appears here once the Earth Engine exports are in `data/raw/gee/` and",
+      "`scripts/03_fire_regeneration.R` has run.*\n")
+}
+```
+`r if (has_burn) paste0("**What it tells us**: about ", fmt(burned_pct, 0), "% of the forest (", fmt(burned_ha, 0), " ha) burned, and ", fmt(lowmod_pct, 0), "% of the burned part is low or moderate-low severity. The burn forms a band from the northern edge through the middle to the eastern side, where the few severe spots are. The western half shows little sign of fire.") else ""`
+
+```{r table-burn}
+if (has_burn)
+  knitr::kable(tibble(Severity = c("Unburned", "Low", "Moderate-low", "Moderate-high", "High"),
+                      `Share of forest (%)` = round(100 * frac, 1), `Area (ha)` = round(frac * forest_ha, 1)))
+```
+
+`r if (has_bnd && nrow(bnd_tab) > 1) paste0("Using the Google Earth outline instead gives ", fmt(bnd_tab$burned_ha[2], 0), " ha burned, against ", fmt(bnd_tab$burned_ha[1], 0), " ha: the choice of boundary changes the percentage much more than the hectares.") else ""`
+
+```{r text-burn-limits, results='asis'}
+if (has_burn) {
+  cat("**What it does not show**: do not read the scattered patches **outside** the forest as fire. Fields and savanna",
+      "change a lot between the two sets of dates as the rains arrive and land is worked")
+  if (has_dnbr) cat(" (typical dNBR outside is ", fmt(dn_outside, 0), ", against ", fmt(dn_unburned, 0),
+                    " on unburned ground inside)", sep = "")
+  cat(". The severity classes were also developed for temperate forests and have not been checked on the ground here.\n")
+}
+```
+```{r code-03b, results='asis'}
+show_code("03_fire_regeneration.R", "PART B")
+```
+
+## 7.3 Part C: is it growing back?
+
+The script follows NBR month by month. Averaging the whole forest hides the fire, because most of it did not burn and
+the seasons raise and lower the whole forest. So it compares **burned ground with unburned ground inside the forest**.
+Both get the same rain, so the difference between them (the **gap**) is the fire's doing.
+
+```{r fig-recovery, fig.cap = "Top: monthly NBR. Bottom: burned minus unburned (the gap)."}
+if (has_rec) show_fig("03_regeneration_nbr.png", "03_fire_regeneration.R")
+```
+
+```{r text-recovery, results='asis'}
+if (has_rec) {
+  cat("**What you are looking at**: in the top chart the red line is burned ground, the green line unburned ground and",
+      "the grey line the whole forest; the dashed line is the fire. The bottom chart is the red line minus the green one;",
+      "the thick green line is the typical rate of recovery (the **Theil-Sen slope**, which is not thrown off by one odd",
+      "month).\n")
+} else {
+  cat("*The regrowth chart appears here once the monthly Earth Engine export has been processed.*\n")
+}
+```
+`r if (has_rec) paste0("**What it tells us**: before the fire the gap was about zero. It dropped to ", fmt(rec_sum$trough_gap, 2), " in ", format(rec_sum$trough_month, "%B %Y"), if (recovered) paste0(" and was back to about zero by ", format(rec_sum$recovered_month, "%B %Y"), ", about ", fmt(rec_sum$months_fire_to_recovered, 1), " months after the fire") else "", ". Over the recovery months the gap closed by about ", fmt(ts_gap$slope_per_month, 3), " NBR units a month.") else ""`
+
+**What to keep in mind**: a recovered NBR means the return of a **green, moist surface**, at the time of the long rains. Grasses, herbs
+and fresh shoots can restore that signal quickly, while trees, species and the springs can take years.
+`r if (has_rec) paste0("The rate also rests on only ", ts_gap$n_months, " months, so the statistical test is weak (p = ", fmt(ts_gap$p_value, 2), ").") else ""`
+This chart on its own should not be reported as restoration success.
+
+```{r code-03c, results='asis'}
+show_code("03_fire_regeneration.R", "PART C")
+```
+
+# 8. What it all means
+
+| Question | What the analysis says | How sure can we be? |
+|---|---|---|
+| Where is the forest? | `r loc$county` County, about `r fmt(loc$km_to_taveta, 0)` km from Taveta town, near the Tanzanian border | Confirmed by the GPS points |
+| How big is it? | About `r fmt(forest_ha, 0)` ha with the boundary used`r if (has_outline) paste0("; ", fmt(outline_ha, 0), " ha with the Google Earth outline")` | Depends on how the edge is drawn |
+| Where does its water come from? | No modelled surface stream starts inside it; the land's shape does not make it especially wet | The springs still need to be mapped on the ground |
+| How much burned? | `r if (has_burn) paste0("About ", fmt(burned_pct, 0), "% (", fmt(burned_ha, 0), " ha), mostly at lower severity") else "Pending"` | `r if (has_burn) "Reasonable from satellite; not checked in the field" else "Not yet known"` |
+| Is it recovering? | `r if (recovered) paste0("The green signal was back by ", format(rec_sum$recovered_month, "%B %Y")) else if (has_rec) "Not yet" else "Pending"` | `r if (has_rec) "Says nothing yet about trees or species" else "Not yet known"` |
+
+**Sensible next steps**: check the boundary on satellite imagery and on the ground; map the springs; compare the
+modelled streams with channels people know; confirm the fire date with FIRMS; and record regrowth in field plots
+(canopy cover, seedlings) alongside the satellite series.
+
+# Glossary {#glossary}
+
+| Term | Meaning |
+|---|---|
+| Shapefile, GeoPackage | Files that store map shapes (points, lines, areas) |
+| Raster, GeoTIFF | A grid of values covering an area, like a photo in which every pixel is a measurement |
+| Coordinate system, datum | The frame that turns numbers into places on the Earth |
+| UTM zone 37S | A grid in metres used for this part of East Africa |
+| Concave hull, convex hull | A band around points that may bend inwards (concave) or may not (convex) |
+| IoU | Intersection over union: how well two shapes overlap, from 0 to 1 |
+| DEM, hillshade | A grid of ground heights; a shaded picture made from it |
+| Catchment, buffer | Land that drains towards a place; a margin of fixed width around a shape |
+| Flow accumulation | How much land drains through each cell |
+| Channel head, stream order | Where a stream begins; a number that grows as streams join |
+| TWI | Topographic wetness index: how prone a spot is to staying wet, judged from the terrain |
+| Sentinel-2 | European Earth-observation satellites |
+| NBR, dNBR | Burn ratio from infrared light; its change between two dates |
+| NDVI | A common "greenness" index |
+| FIRMS | NASA's service listing fires detected by satellite |
+| Theil-Sen slope | A robust rate of change: the middle value of all point-to-point slopes |
+| p-value | How easily a pattern could arise by chance (smaller = less easily) |
+
+# Running it yourself
+
+From the repository root in R:
+
+```r
+source("scripts/01_boundary.R")            # forest boundary
+source("scripts/02_dem_hydrology.R")       # terrain and water (needs internet)
+# run the Earth Engine script, then download its three GeoTIFFs into data/raw/gee/
+source("scripts/03_fire_regeneration.R")   # fire and regrowth
+source("scripts/04_location_map.R")        # location map
+rmarkdown::render("scripts/Kitobo_Forest_explained.Rmd", output_dir = "outputs")   # this page
+```
+In RStudio you can also open this file and click **Knit**. The reasoning behind the methods is in
+`docs/methodology.md`. Boundaries on the location map come from GADM 4.1 (free for non-commercial use), neighbouring
+countries from Natural Earth and protected areas from the World Database on Protected Areas.
