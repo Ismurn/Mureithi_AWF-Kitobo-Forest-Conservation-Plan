@@ -115,7 +115,7 @@ if (has_burn) {
     dn     <- rast(dnbr_file)
     in_f   <- !is.na(values(rasterize(vect(st_transform(forest, crs(dn))), dn, field = 1, background = NA))[, 1])
     dn_val <- values(dn)[, 1]
-    dn_in  <- median(dn_val[in_f], na.rm = TRUE)
+    dn_in  <- median(dn_val[in_f & dn_val <= 100], na.rm = TRUE)   # unburned ground inside the forest
     dn_out <- median(dn_val[!in_f], na.rm = TRUE)
   }
 }
@@ -190,6 +190,10 @@ knitr::kable(key)
 # 1. Study area and boundary
 
 Kitobo Forest is a small groundwater and riverine forest near Taveta, Taita-Taveta County, Kenya, in the Tsavo landscape. The forest polygon used throughout is the `r bnd_text`, which encloses **`r fmt(forest_ha)` ha**.
+
+```{r location-map, out.width = "100%", fig.cap = "Where Kitobo Forest is: Kenya's counties, Taita-Taveta County, and the forest with Taveta town and the Tanzanian border."}
+show_fig("04_location_map.png", "04_location_map.R")
+```
 
 ```{r boundary-map, out.width = "100%", fig.cap = "Forest boundary used (green), survey points (red) and, where available, the Google Earth outline (gold)."}
 show_fig("01_boundary_map.png", "01_boundary.R")
@@ -286,7 +290,7 @@ if (has_gap)
 - Modelled streams are surface runoff and erosion drainage. They are not the springs that feed this groundwater forest; pair TWI with any field-known spring locations.
 - The DEM is interpolated from roughly 30 m data over flat terrain, so channel heads and drainage density are sensitive to the stream threshold and to canopy bias. FABDEM is preferred for publication.
 - The boundary is a concave hull of perimeter points. `r if (has_outline) paste0("It covers about ", fmt(100 * (1 - this_hull$outline_missed_ha / outline_ha), 0), "% of the traced Google Earth outline, so burned-area *shares* refer to the hull.")` `r if (has_bnd && nrow(bnd_tab) > 1) paste0("The burned *area* hardly depends on the choice: ", fmt(bnd_tab$burned_ha[1]), " ha in the hull against ", fmt(bnd_tab$burned_ha[2]), " ha in the traced outline.")`
-- dNBR classes come from temperate forests. `r if (has_burn && exists("dn_in")) paste0("Inside the forest the unburned ground is steady between the two windows (median dNBR ", fmt(dn_in, 0), "), so the classes are usable there. The surrounding savanna and fields green up as the rains start (median dNBR ", fmt(dn_out, 0), "), so the severity raster should not be read outside the forest.")`
+- dNBR classes come from temperate forests. `r if (has_burn && exists("dn_in")) paste0("Inside the forest the unburned ground changes little between the two windows (median dNBR ", fmt(dn_in, 0), ", small beside the burn threshold of 100), so the classes are usable there. The surrounding savanna and fields green up as the rains start (median dNBR ", fmt(dn_out, 0), "), so the severity raster should not be read outside the forest.")`
 - The burned ground's NBR recovered within about three months, in step with the long rains. NBR measures the return of green, moist cover, not woody structure, species composition or the springs, which take years to recover and need field data. The quick spectral recovery should not be reported as restoration success on its own.
 - FIRMS (375 m) gives the date only; extent and severity come from Sentinel-2 (10 to 20 m). The fire date (mid-February 2026) is as given for this analysis and has not been verified against FIRMS.
 
@@ -304,4 +308,4 @@ knitr::kable(tibble(Package = pk, Version = vapply(pk, function(p) as.character(
              caption = paste0(R.version.string, "; knitted ", format(Sys.time(), "%Y-%m-%d %H:%M"), "."))
 ```
 
-Scripts: `scripts/00_setup.R` to `scripts/03_fire_regeneration.R`; `scripts/gee/kitobo_gee_combined_as_run_2026-10-23.js` is the Earth Engine script that produced the exports. Methods and design decisions: `docs/methodology.md`.
+Scripts: `scripts/00_setup.R` to `scripts/04_location_map.R`; `scripts/gee/kitobo_gee_combined_as_run_2026-10-23.js` is the Earth Engine script that produced the exports. Methods and design decisions: `docs/methodology.md`.
