@@ -61,6 +61,8 @@ firms_map_key*
 data/processed/*
 !data/processed/.gitkeep
 data/raw/gee/*
+# GADM county boundaries, downloaded by scripts/04_location_map.R (GADM does not allow redistributing them)
+data/raw/gadm/*
 outputs/*
 !outputs/.gitkeep
 
