@@ -97,6 +97,9 @@ the forest; several ephemeral flow paths converge on the forest from the north a
 (`outputs/figures/02_hydrology.png`).
 
 **Caveats (report these, don't drop them):**
+- Terrain alone does not mark the forest as wet: mean TWI inside it is 6.4 against a catchment median of 6.2, and only
+  about 5% of it falls in the wettest tenth of the catchment. That is consistent with a spring-fed forest, and it means
+  the springs have to be mapped in the field.
 - Modelled streams represent **surface runoff/erosion drainage**, *not* the springs that actually feed
   the forest. **TWI** — which flags saturation-prone zones — is the variable most likely to track
   water availability for the forest; pair it with any field-known spring locations.
@@ -127,9 +130,9 @@ mid-February (the date is as given and has not been checked against FIRMS). 23.5
 154.6 ha hull) has dNBR above 100: Low 12.9%, Moderate-low 9.0%, Moderate-high 1.3% and High 0.3% of the forest, so
 93% of the burned area is low or moderate-low severity. The traced outline gives 35.4 ha (20.1%): the burned hectares
 hardly depend on the boundary, only the share does (`outputs/tables/burn_by_boundary.csv`). The Key & Benson classes
-are usable inside the forest, where the unburned ground is steady between the windows (median dNBR −2). Outside it the
-savanna and fields green up as the long rains start (median dNBR −109), so the severity raster should not be read
-outside the forest.
+are usable inside the forest, where the unburned ground changes little between the windows (median dNBR −23, small
+beside the burn threshold of 100). Outside it the savanna and fields green up as the long rains start (median dNBR
+−109), so the severity raster should not be read outside the forest.
 
 ## 5. Regeneration
 
@@ -158,7 +161,10 @@ scene are exported as masked placeholders, so the R side can read the dates from
 - Sentinel-2 Surface Reflectance (ESA/Copernicus) via Google Earth Engine.
 - DEM: open terrain tiles via `elevatr`; FABDEM (University of Bristol) for canopy-corrected elevation.
 - NASA FIRMS active-fire detections (VIIRS S-NPP / NOAA-20 / NOAA-21).
-- Tsavo ranches/settled areas and Kenya admin/PA layers (operator's existing holdings).
+- Tsavo ranches/settled areas and Kenya admin/PA layers (operator's existing holdings; the protected areas are a WDPA
+  extract, UNEP-WCMC and IUCN).
+- County boundaries for the location map: GADM 4.1 (<https://gadm.org>; free for non-commercial use, not
+  redistributed). Neighbouring countries: Natural Earth.
 
 ## Tool references
 

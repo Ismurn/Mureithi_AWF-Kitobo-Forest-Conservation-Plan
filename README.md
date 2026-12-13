@@ -8,6 +8,16 @@ Contact Isaac Mureithi at *IMureithi@awf.org / I.N.Mureithi@exeter.ac.uk*. Citat
 
 ---
 
+## Where is Kitobo Forest?
+
+Kitobo lies in Taita-Taveta County in south-eastern Kenya, about 9 km from Taveta town and about 2 km from the Tanzanian border.
+
+![Location of Kitobo Forest: Kenya's counties, Taita-Taveta County, and the forest near Taveta town](docs/figures/kitobo_location_map.png)
+
+A plain-language account of every script and map is in *scripts/Kitobo_Forest_explained.Rmd* (knit it to HTML).
+
+---
+
 ## Project overview
 
 The analysis has two objectives:
@@ -32,10 +42,12 @@ It is an R pipeline (`sf`, `terra`, WhiteboxTools) with Google Earth Engine scri
 | *scripts/01_boundary.R* | Reads the survey points, checks their CRS against the Google Earth outline, builds the forest polygon, reports landscape context and saves *Kitobo_Forest.shp*. |
 | *scripts/02_dem_hydrology.R* | DEM over a buffered catchment, terrain derivatives, WhiteboxTools flow routing, stream network, channel heads and TWI. |
 | *scripts/03_fire_regeneration.R* | Part A: NASA FIRMS sweep for the fire date. Part B: import Sentinel-2 dNBR severity and map it. Part C: monthly NBR of burned vs unburned forest and the Theil-Sen recovery rate. |
+| *scripts/04_location_map.R* | Location map: Kenya's counties, Taita-Taveta County and the forest, as a static figure and a zoomable map. |
 | *scripts/gee/01_kitobo_dNBR.js* | Earth Engine: Sentinel-2 dNBR and Key & Benson severity classes, exported to Drive. |
 | *scripts/gee/02_kitobo_regeneration.js* | Earth Engine: NBR/NDVI recovery chart and monthly NBR stack, exported to Drive. |
 | *scripts/gee/kitobo_gee_combined_as_run_2026-10-23.js* | Earth Engine: the combined script as run on 2026-10-23 (windows set for a mid-February 2026 fire). It produced the exports in *data/raw/gee/*. |
 | *scripts/Mureithi_AWF-Kitobo-Forest-Conservation-Plan.Rmd* | Results note (knits to HTML or Word). It reads the pipeline outputs, so the boundary and hydrology sections fill in now and the fire and regeneration sections fill in once *scripts/03_fire_regeneration.R* has run on the Earth Engine exports. |
+| *scripts/Kitobo_Forest_explained.Rmd* | Plain-language explainer (knits to HTML): where the forest is, what each script does and what every map means, with the code folded away. |
 
 ### Data
 
@@ -44,6 +56,7 @@ It is an R pipeline (`sf`, `terra`, WhiteboxTools) with Google Earth Engine scri
 | *data/raw/Kitobo_Forest_Coordinates.csv* | 74 surveyed boundary points (70 unique); `X`,`Y` in Arc 1960 / UTM 37S (EPSG:21037). |
 | *data/raw/Final_Kitobo_Forest.kml* | The operator's Google Earth outline of the forest (WGS84). Used as a CRS reference and to compare the hull with the traced outline. Kept locally and not tracked (see *.gitignore*); the pipeline runs without it. |
 | *data/raw/gee/* | GeoTIFFs downloaded from Earth Engine (Drive exports). Not tracked: regenerable. |
+| *data/raw/gadm/* | GADM 4.1 county boundaries, downloaded on the first run of *scripts/04_location_map.R*. Not tracked: GADM is free for non-commercial use but may not be redistributed. |
 | *data/processed/* | Intermediate files written by the pipeline (GeoPackage copies, WhiteboxTools scratch). Not tracked. |
 | *outputs/* | Shapefiles, rasters, tables and figures written by the scripts (figures are listed below). Not tracked. |
 
@@ -63,6 +76,7 @@ Every figure the scripts draw is saved in *outputs/figures/*, named after the sc
 | *02_twi_catchment.png*, *02_twi_forest.png* | 02 | Topographic wetness index over the catchment and around the forest |
 | *03_burn_severity.png*, *03_burn_severity.html* | 03 | Burn severity from Sentinel-2 dNBR (static close-up; interactive) |
 | *03_regeneration_nbr.png* | 03 | Monthly NBR of the whole forest, burned and unburned ground, and the burned-minus-unburned gap |
+| *04_location_map.png*, *04_location_map.html* | 04 | Where the forest is: Kenya, Taita-Taveta County and the forest (static; zoomable) |
 
 ---
 
@@ -85,7 +99,8 @@ Each R script sources *scripts/00_setup.R* itself. Run them in this order:
 3. Optional: *scripts/03_fire_regeneration.R*, once, for Part A only (it checks the fire date against NASA FIRMS and needs a free key in `.Renviron`). The analysis uses the fire date set in `params$fire_date` (*scripts/00_setup.R*) either way.
 4. The Earth Engine script (*scripts/gee/01_kitobo_dNBR.js* and *02_kitobo_regeneration.js*, or the combined *kitobo_gee_combined_as_run_2026-10-23.js*) in the Code Editor, with the pre/post windows bracketing the fire. Download the Drive exports into *data/raw/gee/*.
 5. *scripts/03_fire_regeneration.R* again, for Parts B and C (burn severity, recovery trend).
-6. Knit *scripts/Mureithi_AWF-Kitobo-Forest-Conservation-Plan.Rmd* (HTML or Word) to assemble the results note. It can be knitted, or its chunks run one by one in RStudio. It needs the outputs of *scripts/01_boundary.R* and *scripts/02_dem_hydrology.R* (if one is missing it says which script to run); the fire and regeneration sections show as pending until *scripts/03_fire_regeneration.R* has run on the Earth Engine exports.
+6. *scripts/04_location_map.R* (the location map).
+7. Knit *scripts/Mureithi_AWF-Kitobo-Forest-Conservation-Plan.Rmd* (Word or HTML) to assemble the results note, and *scripts/Kitobo_Forest_explained.Rmd* (HTML) for the plain-language explainer. Both can be knitted, or their chunks run one by one in RStudio. They need the outputs of *scripts/01_boundary.R* and *scripts/02_dem_hydrology.R*, and the explainer also needs *scripts/04_location_map.R* (if an output is missing they say which script to run); the fire and regeneration sections show as pending until *scripts/03_fire_regeneration.R* has run on the Earth Engine exports.
 
 ---
 
@@ -96,4 +111,4 @@ Each R script sources *scripts/00_setup.R* itself. Run them in this order:
 - **Hydrology.** A 30 m-class DEM over flat terrain makes channel-head position sensitive to the stream threshold and to canopy bias. FABDEM is preferred for publication.
 - **Fire.** FIRMS (375 m) gives the date only; extent and severity come from Sentinel-2 dNBR (10-20 m). dNBR needs a reasonably cloud-free pre/post pair bracketing the fire date.
 
-Work plan and status: see [*CLAUDE.md*](CLAUDE.md) section 6.
+Work plan and status: see [*Project Instructions.md*](Project%20Instructions.md) section 6.
