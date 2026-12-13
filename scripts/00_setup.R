@@ -48,7 +48,7 @@ path_pts     <- "data/raw/Kitobo_Forest_Coordinates.csv"   # survey points, reco
 path_kml_ref <- "data/raw/Final_Kitobo_Forest.kml"         # Google Earth outline (WGS84): QC reference only, gitignored
 dir_proc     <- "data/processed"      # intermediates written by the pipeline
 dir_gee      <- "data/raw/gee"        # drop GEE Drive exports (GeoTIFFs) here
-dir_gadm     <- "data/raw/gadm"       # GADM 4.1 county boundaries; downloaded on first run, gitignored (no redistribution)
+dir_gadm     <- "data/raw/gadm"       # GADM 4.1 boundaries (country to ward); downloaded on first run, gitignored (no redistribution)
 dir_shp      <- "outputs/shapefiles"
 dir_fig      <- "outputs/figures"
 dir_ras      <- "outputs/rasters"

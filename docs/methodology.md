@@ -6,7 +6,7 @@ scripts in `scripts/` on 2026-10-23; the tables they come from are regenerated i
 
 ## Site
 
-Kitobo Forest is a small **groundwater / riverine forest** near Taveta (Taita-Taveta County), about
+Kitobo Forest is a small **groundwater / riverine forest** near Taveta (Mboghoni ward, Taveta constituency, Taita-Taveta County), about
 2.2 km long by 1.2 km wide and centred at roughly 37.612°E, 3.446°S. It is fed by sub-surface water from
 the Kilimanjaro volcanic aquifer that emerges as springs. This hydrological character drives several
 method choices below.
@@ -163,7 +163,7 @@ scene are exported as masked placeholders, so the R side can read the dates from
 - NASA FIRMS active-fire detections (VIIRS S-NPP / NOAA-20 / NOAA-21).
 - Tsavo ranches/settled areas and Kenya admin/PA layers (operator's existing holdings; the protected areas are a WDPA
   extract, UNEP-WCMC and IUCN).
-- County boundaries for the location map: GADM 4.1 (<https://gadm.org>; free for non-commercial use, not
+- County, constituency and ward boundaries for the location map: GADM 4.1 (<https://gadm.org>; free for non-commercial use, not
   redistributed). Neighbouring countries: Natural Earth.
 
 ## Tool references

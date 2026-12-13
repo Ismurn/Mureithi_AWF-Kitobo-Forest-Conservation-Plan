@@ -10,9 +10,9 @@ Contact Isaac Mureithi at *IMureithi@awf.org / I.N.Mureithi@exeter.ac.uk*. Citat
 
 ## Where is Kitobo Forest?
 
-Kitobo lies in Taita-Taveta County in south-eastern Kenya, about 9 km from Taveta town and about 2 km from the Tanzanian border.
+Kitobo lies in Mboghoni ward (Taveta constituency), Taita-Taveta County, in south-eastern Kenya, about 9 km from Taveta town and about 2 km from the Tanzanian border.
 
-![Location of Kitobo Forest: Kenya's counties, Taita-Taveta County, and the forest near Taveta town](docs/figures/kitobo_location_map.png)
+![Location of Kitobo Forest: Kenya's counties, Taita-Taveta County and its constituencies, and Mboghoni ward around the forest](docs/figures/kitobo_location_map.png)
 
 A plain-language account of every script and map is in *scripts/Kitobo_Forest_explained.Rmd* (knit it to HTML).
 
@@ -42,7 +42,7 @@ It is an R pipeline (`sf`, `terra`, WhiteboxTools) with Google Earth Engine scri
 | *scripts/01_boundary.R* | Reads the survey points, checks their CRS against the Google Earth outline, builds the forest polygon, reports landscape context and saves *Kitobo_Forest.shp*. |
 | *scripts/02_dem_hydrology.R* | DEM over a buffered catchment, terrain derivatives, WhiteboxTools flow routing, stream network, channel heads and TWI. |
 | *scripts/03_fire_regeneration.R* | Part A: NASA FIRMS sweep for the fire date. Part B: import Sentinel-2 dNBR severity and map it. Part C: monthly NBR of burned vs unburned forest and the Theil-Sen recovery rate. |
-| *scripts/04_location_map.R* | Location map: Kenya's counties, Taita-Taveta County and the forest, as a static figure and a zoomable map. |
+| *scripts/04_location_map.R* | Location map: Kenya's counties, Taita-Taveta County with its constituencies, and the forest's ward, as a static figure and a zoomable map. |
 | *scripts/gee/01_kitobo_dNBR.js* | Earth Engine: Sentinel-2 dNBR and Key & Benson severity classes, exported to Drive. |
 | *scripts/gee/02_kitobo_regeneration.js* | Earth Engine: NBR/NDVI recovery chart and monthly NBR stack, exported to Drive. |
 | *scripts/gee/kitobo_gee_combined_as_run_2026-10-23.js* | Earth Engine: the combined script as run on 2026-10-23 (windows set for a mid-February 2026 fire). It produced the exports in *data/raw/gee/*. |
@@ -56,7 +56,7 @@ It is an R pipeline (`sf`, `terra`, WhiteboxTools) with Google Earth Engine scri
 | *data/raw/Kitobo_Forest_Coordinates.csv* | 74 surveyed boundary points (70 unique); `X`,`Y` in Arc 1960 / UTM 37S (EPSG:21037). |
 | *data/raw/Final_Kitobo_Forest.kml* | The operator's Google Earth outline of the forest (WGS84). Used as a CRS reference and to compare the hull with the traced outline. Kept locally and not tracked (see *.gitignore*); the pipeline runs without it. |
 | *data/raw/gee/* | GeoTIFFs downloaded from Earth Engine (Drive exports). Not tracked: regenerable. |
-| *data/raw/gadm/* | GADM 4.1 county boundaries, downloaded on the first run of *scripts/04_location_map.R*. Not tracked: GADM is free for non-commercial use but may not be redistributed. |
+| *data/raw/gadm/* | GADM 4.1 boundaries (national, county, constituency and ward; about 25 MB), downloaded on the first run of *scripts/04_location_map.R*. Not tracked: GADM is free for non-commercial use but may not be redistributed. |
 | *data/processed/* | Intermediate files written by the pipeline (GeoPackage copies, WhiteboxTools scratch). Not tracked. |
 | *outputs/* | Shapefiles, rasters, tables and figures written by the scripts (figures are listed below). Not tracked. |
 
@@ -76,7 +76,7 @@ Every figure the scripts draw is saved in *outputs/figures/*, named after the sc
 | *02_twi_catchment.png*, *02_twi_forest.png* | 02 | Topographic wetness index over the catchment and around the forest |
 | *03_burn_severity.png*, *03_burn_severity.html* | 03 | Burn severity from Sentinel-2 dNBR (static close-up; interactive) |
 | *03_regeneration_nbr.png* | 03 | Monthly NBR of the whole forest, burned and unburned ground, and the burned-minus-unburned gap |
-| *04_location_map.png*, *04_location_map.html* | 04 | Where the forest is: Kenya, Taita-Taveta County and the forest (static; zoomable) |
+| *04_location_map.png*, *04_location_map.html* | 04 | Where the forest is: Kenya, Taita-Taveta County and its constituencies, and the forest's ward (static; zoomable) |
 
 ---
 

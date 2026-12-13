@@ -189,9 +189,9 @@ knitr::kable(key)
 
 # 1. Study area and boundary
 
-Kitobo Forest is a small groundwater and riverine forest near Taveta, Taita-Taveta County, Kenya, in the Tsavo landscape. The forest polygon used throughout is the `r bnd_text`, which encloses **`r fmt(forest_ha)` ha**.
+Kitobo Forest is a small groundwater and riverine forest in Mboghoni ward near Taveta, Taita-Taveta County, Kenya, in the Tsavo landscape. The forest polygon used throughout is the `r bnd_text`, which encloses **`r fmt(forest_ha)` ha**.
 
-```{r location-map, out.width = "100%", fig.cap = "Where Kitobo Forest is: Kenya's counties, Taita-Taveta County, and the forest with Taveta town and the Tanzanian border."}
+```{r location-map, out.width = "100%", fig.cap = "Where Kitobo Forest is: Kenya's counties, Taita-Taveta County with its constituencies, and the forest's ward with Taveta town and the Tanzanian border."}
 show_fig("04_location_map.png", "04_location_map.R")
 ```
 

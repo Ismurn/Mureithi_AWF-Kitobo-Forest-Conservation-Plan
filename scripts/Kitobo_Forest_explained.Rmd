@@ -165,8 +165,8 @@ tucked away: click **Show the code** under a step to read it. Technical terms ar
 
 # The short answer {-}
 
-- Kitobo is a small forest near Taveta town in **`r loc$county` County**, south-eastern Kenya, about `r fmt(loc$km_to_tanzania, 0)` km
-  from the Tanzanian border. It is a groundwater forest: it depends on water that comes up from below.
+- Kitobo is a small forest near Taveta town in **`r loc$county` County**, south-eastern Kenya (`r loc$ward` ward,
+  `r loc$constituency` constituency), about `r fmt(loc$km_to_tanzania, 0)` km from the Tanzanian border. It is a groundwater forest: it depends on water that comes up from below.
 - The boundary used for this analysis covers **`r fmt(forest_ha, 0)` hectares**.
 - `r if (has_burn) paste0("A fire in **", format(params$fire_date, "%B %Y"), "** burned about **", fmt(burned_pct, 0), "%** of it (", fmt(burned_ha, 0), " ha), mostly at low to moderate-low severity.") else "The fire results are pending the satellite exports."`
 - `r if (recovered) paste0("By **", format(rec_sum$recovered_month, "%B %Y"), "** the satellite signal of the burned ground was back to that of the unburned forest. That is **not** the same as the forest having recovered.") else "The regrowth results are pending."`
@@ -175,7 +175,7 @@ tucked away: click **Show the code** under a step to read it. Technical terms ar
 
 # 1. Where is Kitobo Forest?
 
-```{r fig-location, fig.cap = "Three views, zooming in: Kenya, Taita-Taveta County, and the forest."}
+```{r fig-location, fig.cap = "Three views, zooming in: Kenya, Taita-Taveta County, and the forest's ward."}
 show_fig("04_location_map.png", "04_location_map.R")
 ```
 
@@ -183,12 +183,16 @@ show_fig("04_location_map.png", "04_location_map.R")
 
 1. **Kenya and its 47 counties**, the main units of local government. Taita-Taveta County is shaded orange and the blue
    diamond marks Kitobo.
-2. **Taita-Taveta County.** The green areas are protected: Tsavo West and Tsavo East National Parks and smaller
+2. **Taita-Taveta County and its constituencies** (dashed lines). A county is divided into constituencies, and each
+   constituency into wards. The green areas are protected: Tsavo West and Tsavo East National Parks and smaller
    sanctuaries. The small box is the area shown in view 3.
-3. **The forest and its surroundings**: the forest itself (blue), Taveta town and the border with Tanzania.
+3. **The forest's own ward** (darker orange) and its neighbours, with the forest (blue), Taveta town and the border
+   with Tanzania.
 
 **What it tells us**
 
+- Kitobo lies `r if (loc$ward_share_pct > 99) "entirely" else "mainly"` in **`r loc$ward` ward**, part of
+  `r loc$constituency` constituency. The ward covers about `r fmt(loc$ward_km2, 0)` km².
 - Kitobo is in the far south-west of the county, about **`r fmt(loc$km_to_taveta, 0)` km from Taveta town**,
   `r fmt(loc$km_from_nairobi, 0)` km `r loc$dir_from_nairobi` of Nairobi and `r fmt(loc$km_from_mombasa, 0)` km
   `r loc$dir_from_mombasa` of Mombasa.
@@ -201,9 +205,9 @@ show_fig("04_location_map.png", "04_location_map.R")
 To zoom from the whole country down to the forest on satellite imagery, open `outputs/figures/04_location_map.html`
 in a web browser.
 
-**The code behind the map** (`04_location_map.R`). Sections 4a and 4b load the county boundaries and find which county
-holds the forest; 4c measures the distances; 4d adds the neighbouring countries and protected areas; 4e draws the three
-views; 4f makes the zoomable version.
+**The code behind the map** (`04_location_map.R`). Sections 4a and 4b load the boundaries and find which county,
+constituency and ward hold the forest; 4c measures the distances; 4d adds the neighbouring countries and protected
+areas; 4e draws the three views; 4f makes the zoomable version.
 
 ```{r code-04, results='asis'}
 for (s in c("4a", "4b", "4c", "4d", "4e", "4f")) show_code("04_location_map.R", s)
@@ -593,7 +597,7 @@ show_code("03_fire_regeneration.R", "PART C")
 
 | Question | What the analysis says | How sure can we be? |
 |---|---|---|
-| Where is the forest? | `r loc$county` County, about `r fmt(loc$km_to_taveta, 0)` km from Taveta town, near the Tanzanian border | Confirmed by the GPS points |
+| Where is the forest? | `r loc$ward` ward, `r loc$constituency`, `r loc$county` County; about `r fmt(loc$km_to_taveta, 0)` km from Taveta town, near the Tanzanian border | GPS points placed on GADM boundaries |
 | How big is it? | About `r fmt(forest_ha, 0)` ha with the boundary used`r if (has_outline) paste0("; ", fmt(outline_ha, 0), " ha with the Google Earth outline")` | Depends on how the edge is drawn |
 | Where does its water come from? | No modelled surface stream starts inside it; the land's shape does not make it especially wet | The springs still need to be mapped on the ground |
 | How much burned? | `r if (has_burn) paste0("About ", fmt(burned_pct, 0), "% (", fmt(burned_ha, 0), " ha), mostly at lower severity") else "Pending"` | `r if (has_burn) "Reasonable from satellite; not checked in the field" else "Not yet known"` |
@@ -610,6 +614,7 @@ modelled streams with channels people know; confirm the fire date with FIRMS; an
 | Shapefile, GeoPackage | Files that store map shapes (points, lines, areas) |
 | Raster, GeoTIFF | A grid of values covering an area, like a photo in which every pixel is a measurement |
 | Coordinate system, datum | The frame that turns numbers into places on the Earth |
+| Constituency, ward | A county is divided into constituencies (electoral areas), and each constituency into wards |
 | UTM zone 37S | A grid in metres used for this part of East Africa |
 | Concave hull, convex hull | A band around points that may bend inwards (concave) or may not (convex) |
 | IoU | Intersection over union: how well two shapes overlap, from 0 to 1 |
